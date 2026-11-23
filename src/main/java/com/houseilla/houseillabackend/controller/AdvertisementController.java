@@ -1,6 +1,7 @@
 package com.houseilla.houseillabackend.controller;
 
 import com.houseilla.houseillabackend.model.Advertisement;
+import com.houseilla.houseillabackend.model.AdvertisementDetailDTO;
 import com.houseilla.houseillabackend.model.AdvertisementImage;
 import com.houseilla.houseillabackend.model.FlatDetail;
 import com.houseilla.houseillabackend.model.HouseDetail;
@@ -36,8 +37,8 @@ public class AdvertisementController {
         return ResponseEntity.ok(listings);
     }
 
-        @GetMapping
-    public ResponseEntity<Page<Advertisement>> searchAdvertisements(
+    @GetMapping
+    public ResponseEntity<Page<AdvertisementDetailDTO>> searchAdvertisements(
             @RequestParam(required = false) Integer purpose,
             @RequestParam(required = false) List<Integer> types,
             @RequestParam(required = false) String budget,
@@ -47,11 +48,12 @@ public class AdvertisementController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "9") int size
     ) {
-        Page<Advertisement> results = advertisementService.searchActiveAdvertisements(
+        Page<AdvertisementDetailDTO> results = advertisementService.searchActiveAdvertisements(
                 purpose, types, budget, pincode, pincodes, q, page, size
         );
         return ResponseEntity.ok(results);
     }
+
 
     @GetMapping("/{id}")
     public ResponseEntity<Advertisement> getAdvertisementById(@PathVariable Long id) {

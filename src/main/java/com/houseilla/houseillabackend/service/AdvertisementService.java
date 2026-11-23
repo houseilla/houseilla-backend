@@ -1,6 +1,7 @@
 package com.houseilla.houseillabackend.service;
 
 import com.houseilla.houseillabackend.model.Advertisement;
+import com.houseilla.houseillabackend.model.AdvertisementDetailDTO;
 import com.houseilla.houseillabackend.model.AdvertisementImage;
 import com.houseilla.houseillabackend.model.FlatDetail;
 import com.houseilla.houseillabackend.model.HouseDetail;
@@ -8,6 +9,7 @@ import com.houseilla.houseillabackend.model.LandDetail;
 import com.houseilla.houseillabackend.model.OfficeDetail;
 import com.houseilla.houseillabackend.model.ShopDetail;
 import com.houseilla.houseillabackend.model.WarehouseDetail;
+import com.houseilla.houseillabackend.model.enums.AdvertisementPropertyType;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPurpose;
 import com.houseilla.houseillabackend.model.enums.AdvertisementStatus;
 import com.houseilla.houseillabackend.repository.AdvertisementImageRepository;
@@ -29,6 +31,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -49,8 +53,8 @@ public class AdvertisementService {
         return advertisementRepository.findByAdvertiserId(advertiserId);
     }
 
-    @Transactional(readOnly = true)
-    public Page<Advertisement> searchActiveAdvertisements(
+        @Transactional(readOnly = true)
+    public Page<AdvertisementDetailDTO> searchActiveAdvertisements(
             Integer purpose,
             List<Integer> types,
             String budget,
@@ -91,8 +95,74 @@ public class AdvertisementService {
         int end = Math.min(start + pageable.getPageSize(), matched.size());
         List<Advertisement> pageContent = (start >= matched.size()) ? List.of() : matched.subList(start, end);
 
-        return new PageImpl<>(pageContent, pageable, matched.size());
+        List<AdvertisementDetailDTO> hydratedContent = attachPropertyDetails(pageContent);
+        return new PageImpl<>(hydratedContent, pageable, matched.size());
     }
+
+    @Transactional(readOnly = true)
+    public AdvertisementDetailDTO getAdvertisementDetailById(Long id) {
+        Advertisement ad = getAdvertisementById(id);
+        return attachPropertyDetails(List.of(ad)).get(0);
+    }
+
+    private List<AdvertisementDetailDTO> attachPropertyDetails(List<Advertisement> ads) {
+        if (ads == null || ads.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> landIds = ads.stream()
+                .filter(a -> a.getPropertyType() == AdvertisementPropertyType.PRIVATE_LAND
+                        || a.getPropertyType() == AdvertisementPropertyType.COMMERCIAL_LAND)
+                .map(Advertisement::getId).toList();
+        List<Long> flatIds = ads.stream()
+                .filter(a -> a.getPropertyType() == AdvertisementPropertyType.FLAT)
+                .map(Advertisement::getId).toList();
+        List<Long> houseIds = ads.stream()
+                .filter(a -> a.getPropertyType() == AdvertisementPropertyType.HOUSE)
+                .map(Advertisement::getId).toList();
+        List<Long> officeIds = ads.stream()
+                .filter(a -> a.getPropertyType() == AdvertisementPropertyType.OFFICE)
+                .map(Advertisement::getId).toList();
+        List<Long> shopIds = ads.stream()
+                .filter(a -> a.getPropertyType() == AdvertisementPropertyType.SHOP)
+                .map(Advertisement::getId).toList();
+        List<Long> warehouseIds = ads.stream()
+                .filter(a -> a.getPropertyType() == AdvertisementPropertyType.WAREHOUSE)
+                .map(Advertisement::getId).toList();
+
+        Map<Long, LandDetail> landMap = landIds.isEmpty() ? Map.of()
+                : landDetailRepository.findByAdvertisementIdIn(landIds).stream()
+                        .collect(Collectors.toMap(LandDetail::getAdvertisementId, d -> d, (a, b) -> a));
+        Map<Long, FlatDetail> flatMap = flatIds.isEmpty() ? Map.of()
+                : flatDetailRepository.findByAdvertisementIdIn(flatIds).stream()
+                        .collect(Collectors.toMap(FlatDetail::getAdvertisementId, d -> d, (a, b) -> a));
+        Map<Long, HouseDetail> houseMap = houseIds.isEmpty() ? Map.of()
+                : houseDetailRepository.findByAdvertisementIdIn(houseIds).stream()
+                        .collect(Collectors.toMap(HouseDetail::getAdvertisementId, d -> d, (a, b) -> a));
+        Map<Long, OfficeDetail> officeMap = officeIds.isEmpty() ? Map.of()
+                : officeDetailRepository.findByAdvertisementIdIn(officeIds).stream()
+                        .collect(Collectors.toMap(OfficeDetail::getAdvertisementId, d -> d, (a, b) -> a));
+        Map<Long, ShopDetail> shopMap = shopIds.isEmpty() ? Map.of()
+                : shopDetailRepository.findByAdvertisementIdIn(shopIds).stream()
+                        .collect(Collectors.toMap(ShopDetail::getAdvertisementId, d -> d, (a, b) -> a));
+        Map<Long, WarehouseDetail> warehouseMap = warehouseIds.isEmpty() ? Map.of()
+                : warehouseDetailRepository.findByAdvertisementIdIn(warehouseIds).stream()
+                        .collect(Collectors.toMap(WarehouseDetail::getAdvertisementId, d -> d, (a, b) -> a));
+
+        return ads.stream().map(ad -> {
+            Long adId = ad.getId();
+            return AdvertisementDetailDTO.builder()
+                    .advertisement(ad)
+                    .landDetail(landMap.get(adId))
+                    .flatDetail(flatMap.get(adId))
+                    .houseDetail(houseMap.get(adId))
+                    .officeDetail(officeMap.get(adId))
+                    .shopDetail(shopMap.get(adId))
+                    .warehouseDetail(warehouseMap.get(adId))
+                    .build();
+        }).toList();
+    }
+
 
     private boolean matchesBudgetTier(Advertisement ad, Integer purpose, String budget) {
         if (budget == null || budget.isBlank() || ad.getPrice() == null) {
@@ -328,4 +398,6 @@ public class AdvertisementService {
         return advertisementImageRepository.save(image);
     }
 
+
+    
 }
