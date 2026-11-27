@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,22 +38,34 @@ public class AdvertisementController {
         return ResponseEntity.ok(listings);
     }
 
-    @GetMapping
+        @GetMapping
     public ResponseEntity<Page<AdvertisementDetailDTO>> searchAdvertisements(
             @RequestParam(required = false) Integer purpose,
+            @RequestParam(required = false) List<Integer> purposes,
             @RequestParam(required = false) List<Integer> types,
             @RequestParam(required = false) String budget,
+            @RequestParam(required = false) BigDecimal minBudget,
+            @RequestParam(required = false) BigDecimal maxBudget,
+            @RequestParam(required = false) BigDecimal saleMin,
+            @RequestParam(required = false) BigDecimal saleMax,
+            @RequestParam(required = false) BigDecimal rentMin,
+            @RequestParam(required = false) BigDecimal rentMax,
+            @RequestParam(required = false) BigDecimal leaseMin,
+            @RequestParam(required = false) BigDecimal leaseMax,
             @RequestParam(required = false) String pincode,
             @RequestParam(required = false) List<String> pincodes,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "9") int size
+            @RequestParam(defaultValue = "12") int size
     ) {
         Page<AdvertisementDetailDTO> results = advertisementService.searchActiveAdvertisements(
-                purpose, types, budget, pincode, pincodes, q, page, size
+                purpose, purposes, types, budget,
+                minBudget, maxBudget, saleMin, saleMax, rentMin, rentMax, leaseMin, leaseMax,
+                pincode, pincodes, q, page, size
         );
         return ResponseEntity.ok(results);
     }
+
 
 
     @GetMapping("/{id}")

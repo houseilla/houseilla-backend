@@ -13,7 +13,6 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -57,6 +56,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         // Lock down advertiser dashboards and listing create/update/delete operations
                         .requestMatchers("/api/v1/advertisers/**").authenticated()
                         .requestMatchers("/api/v1/advertisements/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/enquiries").permitAll()
                         // All other fallback paths remain open during your current build phase
                         .anyRequest().permitAll())
 

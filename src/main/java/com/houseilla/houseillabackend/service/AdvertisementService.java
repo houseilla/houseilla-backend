@@ -20,6 +20,9 @@ import com.houseilla.houseillabackend.repository.LandDetailRepository;
 import com.houseilla.houseillabackend.repository.OfficeDetailRepository;
 import com.houseilla.houseillabackend.repository.ShopDetailRepository;
 import com.houseilla.houseillabackend.repository.WarehouseDetailRepository;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,9 +30,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -53,19 +60,28 @@ public class AdvertisementService {
         return advertisementRepository.findByAdvertiserId(advertiserId);
     }
 
-        @Transactional(readOnly = true)
+    @Transactional(readOnly = true)
     public Page<AdvertisementDetailDTO> searchActiveAdvertisements(
             Integer purpose,
+            List<Integer> purposes,
             List<Integer> types,
             String budget,
+            BigDecimal minBudget,
+            BigDecimal maxBudget,
+            BigDecimal saleMin,
+            BigDecimal saleMax,
+            BigDecimal rentMin,
+            BigDecimal rentMax,
+            BigDecimal leaseMin,
+            BigDecimal leaseMax,
             String pincode,
             List<String> pincodes,
             String q,
             int page,
             int size
     ) {
-        log.info("Searching active advertisements | purpose={}, types={}, budget={}, pincode={}, pincodes={}, q={}, page={}, size={}",
-                purpose, types, budget, pincode, pincodes, q, page, size);
+        log.info("Searching active advertisements | purpose={}, purposes={}, types={}, minBudget={}, maxBudget={}, pincode={}, q={}, page={}, size={}",
+                purpose, purposes, types, minBudget, maxBudget, pincode, q, page, size);
 
         String trimmedPin = (pincode != null) ? pincode.trim() : "";
         String searchLower = (q != null) ? q.trim().toLowerCase() : "";
@@ -73,32 +89,70 @@ public class AdvertisementService {
                 ? pincodes.stream().map(String::trim).filter(s -> !s.isEmpty()).toList()
                 : List.of();
 
-        List<Advertisement> matched = advertisementRepository.findAll().stream()
-                .filter(ad -> ad.getListingStatus() == AdvertisementStatus.ACTIVE)
-                .filter(ad -> purpose == null || (ad.getPurpose() != null && ad.getPurpose().ordinal() == purpose))
-                .filter(ad -> types == null || types.isEmpty()
-                        || (ad.getPropertyType() != null && types.contains(ad.getPropertyType().ordinal())))
-                .filter(ad -> matchesBudgetTier(ad, purpose, budget))
-                .filter(ad -> matchesLocation(ad, trimmedPin, cleanPincodes, searchLower))
-                .sorted((a, b) -> {
-                    int premiumCompare = Integer.compare(b.getIsPremium(), a.getIsPremium());
-                    if (premiumCompare != 0) return premiumCompare;
-                    return Long.compare(b.getId() != null ? b.getId() : 0L, a.getId() != null ? a.getId() : 0L);
-                })
-                .toList();
+        Specification<Advertisement> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            predicates.add(cb.equal(root.get("listingStatus"), AdvertisementStatus.ACTIVE));
+
+            // 1. Purpose filter (supports both single ?purpose=0 and multi ?purposes=0,1,2)
+            AdvertisementPurpose[] allPurposes = AdvertisementPurpose.values();
+            if (purposes != null && !purposes.isEmpty()) {
+                List<AdvertisementPurpose> matchedPurposes = purposes.stream()
+                        .filter(p -> p != null && p >= 0 && p < allPurposes.length)
+                        .map(p -> allPurposes[p])
+                        .toList();
+                if (!matchedPurposes.isEmpty()) {
+                    predicates.add(root.get("purpose").in(matchedPurposes));
+                }
+            } else if (purpose != null && purpose >= 0 && purpose < allPurposes.length) {
+                predicates.add(cb.equal(root.get("purpose"), allPurposes[purpose]));
+            }
+
+            // 2. Property type filter
+            if (types != null && !types.isEmpty()) {
+                AdvertisementPropertyType[] allTypes = AdvertisementPropertyType.values();
+                List<AdvertisementPropertyType> matchedEnums = types.stream()
+                        .filter(t -> t != null && t >= 0 && t < allTypes.length)
+                        .map(t -> allTypes[t])
+                        .toList();
+                if (!matchedEnums.isEmpty()) {
+                    predicates.add(root.get("propertyType").in(matchedEnums));
+                }
+            }
+
+            // 3. Budget filter (dual-slider min/max + legacy tier fallback)
+            Predicate budgetPredicate = buildBudgetPredicate(
+                    cb, root, purpose, purposes, budget,
+                    minBudget, maxBudget, saleMin, saleMax, rentMin, rentMax, leaseMin, leaseMax
+            );
+            if (budgetPredicate != null) {
+                predicates.add(budgetPredicate);
+            }
+
+            // 4. Location filter
+            Predicate locationPredicate = buildLocationPredicate(cb, root, trimmedPin, cleanPincodes, searchLower);
+            if (locationPredicate != null) {
+                predicates.add(locationPredicate);
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
 
         int safePage = Math.max(page, 0);
         int safeSize = Math.max(size, 1);
-        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Sort sort = Sort.by(
+                Sort.Order.desc("isPremium"),
+                Sort.Order.desc("id")
+        );
+        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
 
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), matched.size());
-        List<Advertisement> pageContent = (start >= matched.size()) ? List.of() : matched.subList(start, end);
+        Page<Advertisement> adPage = advertisementRepository.findAll(spec, pageable);
+        List<AdvertisementDetailDTO> hydratedContent = attachPropertyDetails(adPage.getContent());
 
-        List<AdvertisementDetailDTO> hydratedContent = attachPropertyDetails(pageContent);
-        return new PageImpl<>(hydratedContent, pageable, matched.size());
+        return new PageImpl<>(hydratedContent, pageable, adPage.getTotalElements());
     }
-
+    
+    
     @Transactional(readOnly = true)
     public AdvertisementDetailDTO getAdvertisementDetailById(Long id) {
         Advertisement ad = getAdvertisementById(id);
@@ -163,65 +217,128 @@ public class AdvertisementService {
         }).toList();
     }
 
-
-    private boolean matchesBudgetTier(Advertisement ad, Integer purpose, String budget) {
-        if (budget == null || budget.isBlank() || ad.getPrice() == null) {
-            return true;
-        }
-        double price = ad.getPrice().doubleValue();
-        boolean isSale = (purpose != null && purpose == AdvertisementPurpose.SALE.ordinal())
-                || (purpose == null && ad.getPurpose() == AdvertisementPurpose.SALE);
-
-        if (isSale) {
-            double lakhs = price / 100000.0;
-            return switch (budget.trim()) {
-                case "1" -> lakhs < 50.0;
-                case "2" -> lakhs >= 50.0 && lakhs <= 100.0;
-                case "3" -> lakhs > 100.0 && lakhs <= 300.0;
-                case "4" -> lakhs > 300.0;
-                default -> true;
-            };
-        } else {
-            return switch (budget.trim()) {
-                case "1" -> price < 15000.0;
-                case "2" -> price >= 15000.0 && price <= 35000.0;
-                case "3" -> price > 35000.0 && price <= 75000.0;
-                case "4" -> price > 75000.0;
-                default -> true;
-            };
-        }
+        private Predicate buildPriceBounds(CriteriaBuilder cb, Root<Advertisement> root, BigDecimal min, BigDecimal max) {
+        List<Predicate> bounds = new ArrayList<>();
+        if (min != null) bounds.add(cb.greaterThanOrEqualTo(root.get("price"), min));
+        if (max != null) bounds.add(cb.lessThanOrEqualTo(root.get("price"), max));
+        return bounds.isEmpty() ? null : cb.and(bounds.toArray(new Predicate[0]));
     }
 
-    private boolean matchesLocation(Advertisement ad, String exactPin, List<String> pincodes, String q) {
-        String adPin = ad.getPincode() != null ? ad.getPincode().trim() : "";
-
-        if (!exactPin.isEmpty()) {
-            return adPin.equals(exactPin);
+    private Predicate buildBudgetPredicate(
+            CriteriaBuilder cb,
+            Root<Advertisement> root,
+            Integer purpose,
+            List<Integer> purposes,
+            String budget,
+            BigDecimal minBudget,
+            BigDecimal maxBudget,
+            BigDecimal saleMin,
+            BigDecimal saleMax,
+            BigDecimal rentMin,
+            BigDecimal rentMax,
+            BigDecimal leaseMin,
+            BigDecimal leaseMax
+    ) {
+        // Case A: Single-purpose slider range (minBudget / maxBudget)
+        if (minBudget != null || maxBudget != null) {
+            return buildPriceBounds(cb, root, minBudget, maxBudget);
         }
 
-        if (!q.isEmpty() || !pincodes.isEmpty()) {
-            boolean pinMatch = !pincodes.isEmpty() && pincodes.contains(adPin);
-            boolean textMatch = false;
-            if (!q.isEmpty()) {
-                textMatch = (ad.getAreaName() != null && ad.getAreaName().toLowerCase().contains(q))
-                        || (ad.getAddressLine1() != null && ad.getAddressLine1().toLowerCase().contains(q))
-                        || (ad.getAddressLine2() != null && ad.getAddressLine2().toLowerCase().contains(q))
-                        || (ad.getDistrict() != null && ad.getDistrict().toLowerCase().contains(q))
-                        || adPin.contains(q);
+        // Case B: Multi-purpose per-purpose slider ranges (saleMin/Max, rentMin/Max, leaseMin/Max)
+        boolean hasMultiRanges = saleMin != null || saleMax != null
+                || rentMin != null || rentMax != null
+                || leaseMin != null || leaseMax != null;
+
+        if (hasMultiRanges) {
+            List<Integer> activePurposes = (purposes != null && !purposes.isEmpty())
+                    ? purposes
+                    : (purpose != null ? List.of(purpose) : List.of(0, 1, 2));
+
+            List<Predicate> perPurposeOrs = new ArrayList<>();
+            for (Integer p : activePurposes) {
+                if (p == null) continue;
+                if (p == AdvertisementPurpose.SALE.ordinal()) {
+                    Predicate pBound = buildPriceBounds(cb, root, saleMin, saleMax);
+                    perPurposeOrs.add(pBound != null
+                            ? cb.and(cb.equal(root.get("purpose"), AdvertisementPurpose.SALE), pBound)
+                            : cb.equal(root.get("purpose"), AdvertisementPurpose.SALE));
+                } else if (p == AdvertisementPurpose.RENT.ordinal()) {
+                    Predicate pBound = buildPriceBounds(cb, root, rentMin, rentMax);
+                    perPurposeOrs.add(pBound != null
+                            ? cb.and(cb.equal(root.get("purpose"), AdvertisementPurpose.RENT), pBound)
+                            : cb.equal(root.get("purpose"), AdvertisementPurpose.RENT));
+                } else if (p == AdvertisementPurpose.LEASE.ordinal()) {
+                    Predicate pBound = buildPriceBounds(cb, root, leaseMin, leaseMax);
+                    perPurposeOrs.add(pBound != null
+                            ? cb.and(cb.equal(root.get("purpose"), AdvertisementPurpose.LEASE), pBound)
+                            : cb.equal(root.get("purpose"), AdvertisementPurpose.LEASE));
+                }
             }
-            return pinMatch || textMatch;
+            return perPurposeOrs.isEmpty() ? null : cb.or(perPurposeOrs.toArray(new Predicate[0]));
         }
 
-        return true;
+        // Case C: Legacy tier fallback (budget=1..4)
+        if (budget == null || budget.isBlank()) {
+            return null;
+        }
+        String tier = budget.trim();
+        Predicate saleRange = switch (tier) {
+            case "1" -> cb.lessThan(root.get("price"), new BigDecimal("5000000"));
+            case "2" -> cb.between(root.get("price"), new BigDecimal("5000000"), new BigDecimal("10000000"));
+            case "3" -> cb.and(cb.greaterThan(root.get("price"), new BigDecimal("10000000")), cb.lessThanOrEqualTo(root.get("price"), new BigDecimal("30000000")));
+            case "4" -> cb.greaterThan(root.get("price"), new BigDecimal("30000000"));
+            default -> null;
+        };
+        Predicate rentRange = switch (tier) {
+            case "1" -> cb.lessThan(root.get("price"), new BigDecimal("15000"));
+            case "2" -> cb.between(root.get("price"), new BigDecimal("15000"), new BigDecimal("35000"));
+            case "3" -> cb.and(cb.greaterThan(root.get("price"), new BigDecimal("35000")), cb.lessThanOrEqualTo(root.get("price"), new BigDecimal("75000")));
+            case "4" -> cb.greaterThan(root.get("price"), new BigDecimal("75000"));
+            default -> null;
+        };
+        if (saleRange == null || rentRange == null) return null;
+        if (purpose != null) {
+            return (purpose == AdvertisementPurpose.SALE.ordinal()) ? saleRange : rentRange;
+        }
+        return cb.or(
+                cb.and(cb.equal(root.get("purpose"), AdvertisementPurpose.SALE), saleRange),
+                cb.and(cb.notEqual(root.get("purpose"), AdvertisementPurpose.SALE), rentRange)
+        );
     }
 
+
+    private Predicate buildLocationPredicate(
+            CriteriaBuilder cb,
+            Root<Advertisement> root,
+            String exactPin,
+            List<String> pincodes,
+            String q
+    ) {
+        if (!exactPin.isEmpty()) {
+            return cb.equal(cb.trim(root.get("pincode")), exactPin);
+        }
+
+        List<Predicate> locationOrs = new ArrayList<>();
+        if (!pincodes.isEmpty()) {
+            locationOrs.add(cb.trim(root.get("pincode")).in(pincodes));
+        }
+        if (!q.isEmpty()) {
+            String pattern = "%" + q + "%";
+            locationOrs.add(cb.like(cb.lower(cb.coalesce(root.get("areaName"), "")), pattern));
+            locationOrs.add(cb.like(cb.lower(cb.coalesce(root.get("addressLine1"), "")), pattern));
+            locationOrs.add(cb.like(cb.lower(cb.coalesce(root.get("addressLine2"), "")), pattern));
+            locationOrs.add(cb.like(cb.lower(cb.coalesce(root.get("district"), "")), pattern));
+            locationOrs.add(cb.like(cb.lower(cb.coalesce(root.get("pincode"), "")), pattern));
+        }
+
+        return locationOrs.isEmpty() ? null : cb.or(locationOrs.toArray(new Predicate[0]));
+    }
     @Transactional(readOnly = true)
     public Advertisement getAdvertisementById(Long id) {
         return advertisementRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Advertisement record with ID " + id + " not found."));
     }
-
 
     @Transactional
     public Advertisement saveAdvertisement(Advertisement advertisement) {
@@ -298,7 +415,6 @@ public class AdvertisementService {
         advertisementRepository.delete(existing);
         log.info("Successfully deleted advertisement ID: {}", id);
     }
-
     @Transactional
     public LandDetail saveLandDetail(LandDetail landDetail) {
         landDetailRepository.findByAdvertisementId(landDetail.getAdvertisementId())
@@ -397,7 +513,4 @@ public class AdvertisementService {
         image.setName(newName);
         return advertisementImageRepository.save(image);
     }
-
-
-    
 }
