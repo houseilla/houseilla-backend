@@ -66,12 +66,10 @@ public class AdvertisementController {
         return ResponseEntity.ok(results);
     }
 
-
-
     @GetMapping("/{id}")
-    public ResponseEntity<Advertisement> getAdvertisementById(@PathVariable Long id) {
+    public ResponseEntity<AdvertisementDetailDTO> getAdvertisementById(@PathVariable Long id) {
         try {
-            return ResponseEntity.ok(advertisementService.getAdvertisementById(id));
+            return ResponseEntity.ok(advertisementService.getAdvertisementDetailById(id));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
