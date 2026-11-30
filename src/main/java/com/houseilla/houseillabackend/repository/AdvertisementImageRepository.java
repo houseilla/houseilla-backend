@@ -11,6 +11,8 @@ import java.util.List;
 public interface AdvertisementImageRepository extends JpaRepository<AdvertisementImage, Integer> {
     List<AdvertisementImage> findByAdvertisementId(int advertisementId);
 
+    List<AdvertisementImage> findByAdvertisementIdInOrderByFileIdAsc(List<Integer> advertisementIds);
+
     @Transactional
     void deleteByAdvertisementId(int advertisementId);
 }

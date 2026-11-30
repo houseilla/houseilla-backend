@@ -1,5 +1,6 @@
 package com.houseilla.houseillabackend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.io.Serializable;
@@ -26,6 +27,7 @@ public class AdvertisementImage implements Serializable {
     @Column(name = "type")
     private String type;
 
+    @JsonIgnore
     @Lob
     @Column(name = "file")
     private byte[] file;

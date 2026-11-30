@@ -23,4 +23,10 @@ public class AdvertisementDetailDTO {
     private OfficeDetail officeDetail;
     private ShopDetail shopDetail;
     private WarehouseDetail warehouseDetail;
+
+    // Single cover photo for Listings & Compare cards
+    private AdvertisementImage coverImage;
+
+    // Public Advertiser Name only (no phone/email/address exposed)
+    private String advertiserName;
 }
