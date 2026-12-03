@@ -38,7 +38,7 @@ public class AdvertisementController {
         return ResponseEntity.ok(listings);
     }
 
-        @GetMapping
+    @GetMapping
     public ResponseEntity<Page<AdvertisementDetailDTO>> searchAdvertisements(
             @RequestParam(required = false) Integer purpose,
             @RequestParam(required = false) List<Integer> purposes,
@@ -55,16 +55,19 @@ public class AdvertisementController {
             @RequestParam(required = false) String pincode,
             @RequestParam(required = false) List<String> pincodes,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer isPremium,
+            @RequestParam(required = false) Integer isVerified,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size
     ) {
         Page<AdvertisementDetailDTO> results = advertisementService.searchActiveAdvertisements(
                 purpose, purposes, types, budget,
                 minBudget, maxBudget, saleMin, saleMax, rentMin, rentMax, leaseMin, leaseMax,
-                pincode, pincodes, q, page, size
+                pincode, pincodes, q, isPremium, isVerified, page, size
         );
         return ResponseEntity.ok(results);
     }
+
 
     @GetMapping("/{id}")
     public ResponseEntity<AdvertisementDetailDTO> getAdvertisementById(@PathVariable Long id) {

@@ -5,9 +5,11 @@ import com.houseilla.houseillabackend.model.Advertisement;
 import com.houseilla.houseillabackend.model.LandDetail;
 import com.houseilla.houseillabackend.model.enums.AdvertiserContractual;
 import com.houseilla.houseillabackend.model.enums.AdvertiserType;
+import com.houseilla.houseillabackend.model.enums.AdvertisementPremiumStatus;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPropertyType;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPurpose;
 import com.houseilla.houseillabackend.model.enums.AdvertisementStatus;
+import com.houseilla.houseillabackend.model.enums.AdvertisementVerificationStatus;
 import com.houseilla.houseillabackend.repository.AdvertiserRepository;
 import com.houseilla.houseillabackend.repository.AdvertisementRepository;
 import com.houseilla.houseillabackend.repository.LandDetailRepository;
@@ -90,7 +92,8 @@ public class AdvertisementLifecycleTest {
         ad.setAddressLine1("Action Area II");
         ad.setDistrict("Kolkata");
         ad.setPincode("700156");
-        ad.setIsPremium(1);
+        ad.setIsPremium(AdvertisementPremiumStatus.PREMIUM);
+        ad.setIsVerified(AdvertisementVerificationStatus.VERIFIED);
 
         Advertisement savedAd = advertisementService.saveAdvertisement(ad);
         assertNotNull(savedAd.getId(), "Database failed to assign primary key to Advertisement.");

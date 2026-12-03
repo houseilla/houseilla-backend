@@ -10,9 +10,11 @@ import com.houseilla.houseillabackend.model.LandDetail;
 import com.houseilla.houseillabackend.model.OfficeDetail;
 import com.houseilla.houseillabackend.model.ShopDetail;
 import com.houseilla.houseillabackend.model.WarehouseDetail;
+import com.houseilla.houseillabackend.model.enums.AdvertisementPremiumStatus;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPropertyType;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPurpose;
 import com.houseilla.houseillabackend.model.enums.AdvertisementStatus;
+import com.houseilla.houseillabackend.model.enums.AdvertisementVerificationStatus;
 import com.houseilla.houseillabackend.repository.AdvertisementImageRepository;
 import com.houseilla.houseillabackend.repository.AdvertisementRepository;
 import com.houseilla.houseillabackend.repository.AdvertiserRepository;
@@ -81,6 +83,8 @@ public class AdvertisementService {
             String pincode,
             List<String> pincodes,
             String q,
+            Integer isPremium,
+            Integer isVerified,
             int page,
             int size) {
         log.info(
@@ -97,6 +101,13 @@ public class AdvertisementService {
             List<Predicate> predicates = new ArrayList<>();
 
             predicates.add(cb.equal(root.get("listingStatus"), AdvertisementStatus.ACTIVE));
+
+            if (isPremium != null && isPremium == AdvertisementPremiumStatus.PREMIUM.ordinal()) {
+                predicates.add(cb.equal(root.get("isPremium"), AdvertisementPremiumStatus.PREMIUM));
+            }
+            if (isVerified != null && isVerified == AdvertisementVerificationStatus.VERIFIED.ordinal()) {
+                predicates.add(cb.equal(root.get("isVerified"), AdvertisementVerificationStatus.VERIFIED));
+            }
 
             AdvertisementPurpose[] allPurposes = AdvertisementPurpose.values();
             if (purposes != null && !purposes.isEmpty()) {
@@ -149,6 +160,7 @@ public class AdvertisementService {
 
         return new PageImpl<>(hydratedContent, pageable, adPage.getTotalElements());
     }
+
     @Transactional(readOnly = true)
     public AdvertisementDetailDTO getAdvertisementDetailById(Long id) {
         Advertisement ad = getAdvertisementById(id);
@@ -232,6 +244,7 @@ public class AdvertisementService {
                     .build();
         }).toList();
     }
+
     private Predicate buildPriceBounds(CriteriaBuilder cb, Root<Advertisement> root, BigDecimal min, BigDecimal max) {
         List<Predicate> bounds = new ArrayList<>();
         if (min != null)
@@ -347,6 +360,7 @@ public class AdvertisementService {
 
         return locationOrs.isEmpty() ? null : cb.or(locationOrs.toArray(new Predicate[0]));
     }
+
     @Transactional(readOnly = true)
     public Advertisement getAdvertisementById(Long id) {
         return advertisementRepository.findById(id)
@@ -359,6 +373,13 @@ public class AdvertisementService {
         if (advertisement.getId() == null || advertisement.getId() == 0) {
             advertisement.setId(null);
             advertisement.setListingStatus(AdvertisementStatus.DRAFT);
+
+            if (advertisement.getIsPremium() == null) {
+                advertisement.setIsPremium(AdvertisementPremiumStatus.STANDARD);
+            }
+            if (advertisement.getIsVerified() == null) {
+                advertisement.setIsVerified(AdvertisementVerificationStatus.UNVERIFIED);
+            }
 
             log.info("Persisting a new draft advertisement listing baseline row.");
             return advertisementRepository.save(advertisement);
@@ -377,7 +398,12 @@ public class AdvertisementService {
                     existingRecord.setPincode(advertisement.getPincode());
                     existingRecord.setLatitude(advertisement.getLatitude());
                     existingRecord.setLongitude(advertisement.getLongitude());
-                    existingRecord.setIsPremium(advertisement.getIsPremium());
+                    if (advertisement.getIsPremium() != null) {
+                        existingRecord.setIsPremium(advertisement.getIsPremium());
+                    }
+                    if (advertisement.getIsVerified() != null) {
+                        existingRecord.setIsVerified(advertisement.getIsVerified());
+                    }
                     existingRecord.setPropertyType(advertisement.getPropertyType());
                     existingRecord.setPurpose(advertisement.getPurpose());
 

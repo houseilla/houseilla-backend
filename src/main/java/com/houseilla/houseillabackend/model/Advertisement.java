@@ -1,8 +1,11 @@
 package com.houseilla.houseillabackend.model;
 
+import com.houseilla.houseillabackend.model.enums.AdvertisementPremiumStatus;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPropertyType;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPurpose;
 import com.houseilla.houseillabackend.model.enums.AdvertisementStatus;
+import com.houseilla.houseillabackend.model.enums.AdvertisementVerificationStatus;
+
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -70,8 +73,13 @@ public class Advertisement implements Serializable {
 	@Column(name = "longitude", precision = 10, scale = 7)
 	private BigDecimal longitude;
 
+	@Enumerated(EnumType.ORDINAL)
 	@Column(name = "is_premium", nullable = false)
-	private int isPremium = 0; // 0 = Standard, 1 = Premium Feature Listing
+	private AdvertisementPremiumStatus isPremium = AdvertisementPremiumStatus.STANDARD;
+
+	@Enumerated(EnumType.ORDINAL)
+	@Column(name = "is_verified", nullable = false)
+	private AdvertisementVerificationStatus isVerified = AdvertisementVerificationStatus.UNVERIFIED;
 
 	@Column(name = "update_date")
 	private LocalDateTime updateDate;

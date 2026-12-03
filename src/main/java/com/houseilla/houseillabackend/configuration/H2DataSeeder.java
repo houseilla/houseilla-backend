@@ -89,7 +89,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700075",
                 new BigDecimal("22.4952000"),
                 new BigDecimal("88.3918000"),
-                0
+                AdvertisementPremiumStatus.STANDARD,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         FlatDetail fd1 = new FlatDetail();
         fd1.setAdvertisementId(flat1.getId());
@@ -121,7 +122,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700156",
                 new BigDecimal("22.5816000"),
                 new BigDecimal("88.4598000"),
-                1
+                AdvertisementPremiumStatus.PREMIUM,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         FlatDetail fd2 = new FlatDetail();
         fd2.setAdvertisementId(flat2.getId());
@@ -153,7 +155,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700064",
                 new BigDecimal("22.5867000"),
                 new BigDecimal("88.4171000"),
-                0
+                AdvertisementPremiumStatus.STANDARD,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         FlatDetail fd3 = new FlatDetail();
         fd3.setAdvertisementId(flat3.getId());
@@ -184,7 +187,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700019",
                 new BigDecimal("22.5267000"),
                 new BigDecimal("88.3665000"),
-                1
+                AdvertisementPremiumStatus.STANDARD,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         HouseDetail hd1 = new HouseDetail();
         hd1.setAdvertisementId(house1.getId());
@@ -212,7 +216,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700150",
                 new BigDecimal("22.4491000"),
                 new BigDecimal("88.4256000"),
-                0
+                AdvertisementPremiumStatus.STANDARD,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         LandDetail ld1 = new LandDetail();
         ld1.setAdvertisementId(land1.getId());
@@ -240,7 +245,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700091",
                 new BigDecimal("22.5735000"),
                 new BigDecimal("88.4331000"),
-                1
+                AdvertisementPremiumStatus.PREMIUM,
+                AdvertisementVerificationStatus.VERIFIED
         );
         OfficeDetail od1 = new OfficeDetail();
         od1.setAdvertisementId(office1.getId());
@@ -265,7 +271,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700029",
                 new BigDecimal("22.5176000"),
                 new BigDecimal("88.3654000"),
-                1
+                AdvertisementPremiumStatus.PREMIUM,
+                AdvertisementVerificationStatus.VERIFIED      
         );
         ShopDetail sd1 = new ShopDetail();
         sd1.setAdvertisementId(shop1.getId());
@@ -288,7 +295,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "700135",
                 new BigDecimal("22.6251000"),
                 new BigDecimal("88.4442000"),
-                1
+                AdvertisementPremiumStatus.STANDARD,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         LandDetail ld2 = new LandDetail();
         ld2.setAdvertisementId(commLand1.getId());
@@ -312,7 +320,8 @@ public class H2DataSeeder implements CommandLineRunner {
                 "712311",
                 new BigDecimal("22.6745000"),
                 new BigDecimal("88.2974000"),
-                0
+                AdvertisementPremiumStatus.PREMIUM,
+                AdvertisementVerificationStatus.UNVERIFIED
         );
         WarehouseDetail wd1 = new WarehouseDetail();
         wd1.setAdvertisementId(warehouse1.getId());
@@ -320,7 +329,7 @@ public class H2DataSeeder implements CommandLineRunner {
         warehouseDetailRepository.save(wd1);
     }
 
-    private Advertisement createAd(
+       private Advertisement createAd(
             Long advertiserId,
             AdvertisementPropertyType propertyType,
             AdvertisementPurpose purpose,
@@ -335,7 +344,8 @@ public class H2DataSeeder implements CommandLineRunner {
             String pincode,
             BigDecimal latitude,
             BigDecimal longitude,
-            int isPremium
+            AdvertisementPremiumStatus isPremium,
+            AdvertisementVerificationStatus isVerified
     ) {
         Advertisement ad = new Advertisement();
         ad.setAdvertiserId(advertiserId);
@@ -353,6 +363,7 @@ public class H2DataSeeder implements CommandLineRunner {
         ad.setLatitude(latitude);
         ad.setLongitude(longitude);
         ad.setIsPremium(isPremium);
+        ad.setIsVerified(isVerified);
         return advertisementRepository.save(ad);
     }
 }
