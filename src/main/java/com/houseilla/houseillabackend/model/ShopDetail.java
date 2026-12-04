@@ -27,4 +27,13 @@ public class ShopDetail implements Serializable {
 
     @Column(name = "area")
     private Integer area;
+
+    @Column(name = "main_road_facing", nullable = false)
+    private boolean mainRoadFacing;
+
+    @Column(name = "frontage_width")
+    private Integer frontageWidth;
+
+    @Column(name = "washroom_available", nullable = false)
+    private boolean washroomAvailable;
 }

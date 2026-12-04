@@ -104,6 +104,10 @@ public class H2DataSeeder implements CommandLineRunner {
         fd1.setPossessionBy(LocalDate.of(2026, 12, 1));
         fd1.setPropertyAge(3);
         fd1.setAmenities("Lift, Power Backup, CCTV Security, Water Storage");
+                fd1.setBathrooms(2);
+        fd1.setBalconies(1);
+        fd1.setFurnishingStatus("Semi-Furnished");
+        fd1.setFacing("South");
         flatDetailRepository.save(fd1);
 
         // 2. Premium Flat for Sale — New Town Action Area 1 (50 L - 1 Cr)
@@ -137,6 +141,10 @@ public class H2DataSeeder implements CommandLineRunner {
         fd2.setPossessionBy(LocalDate.of(2026, 11, 30));
         fd2.setPropertyAge(0);
         fd2.setAmenities("Lift, Swimming Pool, Gymnasium, Clubhouse, 24x7 Security, Power Backup");
+                fd2.setBathrooms(3);
+        fd2.setBalconies(2);
+        fd2.setFurnishingStatus("Unfurnished");
+        fd2.setFacing("North-East");
         flatDetailRepository.save(fd2);
 
         // 3. Flat for Rent — Salt Lake Sector I (₹15k - ₹35k)
@@ -170,6 +178,10 @@ public class H2DataSeeder implements CommandLineRunner {
         fd3.setPossessionBy(LocalDate.of(2026, 11, 20));
         fd3.setPropertyAge(6);
         fd3.setAmenities("24x7 Water Supply, Balcony, Bike & Car Parking");
+                fd3.setBathrooms(2);
+        fd3.setBalconies(1);
+        fd3.setFurnishingStatus("Fully Furnished");
+        fd3.setFacing("East");
         flatDetailRepository.save(fd3);
         // 4. Independent House for Sale — Ballygunge (1 Cr - 3 Cr)
         Advertisement house1 = createAd(
@@ -198,6 +210,10 @@ public class H2DataSeeder implements CommandLineRunner {
         hd1.setNoOfParking(2);
         hd1.setRoadFacing("South");
         hd1.setRoadWidth(24);
+        hd1.setBedrooms(4);
+        hd1.setBathrooms(4);
+        hd1.setPropertyAge(5);
+        hd1.setFurnishingStatus("Semi-Furnished");
         houseDetailRepository.save(hd1);
 
         // 5. Private Residential Land for Sale — Sonarpur (Under 50 Lakh)
@@ -223,6 +239,11 @@ public class H2DataSeeder implements CommandLineRunner {
         ld1.setAdvertisementId(land1.getId());
         ld1.setLandArea(2160);
         ld1.setDescription("Clear title Bastu land, boundary wall completed, electricity and municipality water line adjacent.");
+                ld1.setRoadFacing("East");
+        ld1.setLandType("Bastoo / Residential");
+        ld1.setRoadWidth(20);
+        ld1.setBoundaryWall(true);
+        ld1.setCornerPlot(false);
         landDetailRepository.save(ld1);
 
         // =====================================================================
@@ -253,6 +274,12 @@ public class H2DataSeeder implements CommandLineRunner {
         od1.setFloorNo(5);
         od1.setArea(1650);
         od1.setFurnishedType("Fully Furnished");
+        od1.setCabins(2);
+        od1.setWorkstations(22);
+        od1.setWashroomAvailable(true);
+        od1.setPantryAvailable(true);
+        od1.setParkings(2);
+
         officeDetailRepository.save(od1);
 
         // 7. Retail Shop for Sale — Gariahat (1 Cr - 3 Cr)
@@ -278,6 +305,9 @@ public class H2DataSeeder implements CommandLineRunner {
         sd1.setAdvertisementId(shop1.getId());
         sd1.setFloorNo(0);
         sd1.setArea(620);
+        sd1.setMainRoadFacing(true);
+        sd1.setFrontageWidth(18);
+        sd1.setWashroomAvailable(true);
         shopDetailRepository.save(sd1);
         // 8. Commercial Land for Sale — Rajarhat Main Road (Above 3 Cr)
         Advertisement commLand1 = createAd(
@@ -302,6 +332,11 @@ public class H2DataSeeder implements CommandLineRunner {
         ld2.setAdvertisementId(commLand1.getId());
         ld2.setLandArea(7200);
         ld2.setDescription("40 ft wide main road frontage, commercial conversion approved, immediate possession.");
+        ld2.setRoadFacing("North");
+        ld2.setLandType("Commercial");
+        ld2.setRoadWidth(40);
+        ld2.setBoundaryWall(true);
+        ld2.setCornerPlot(true);
         landDetailRepository.save(ld2);
 
         // 9. Industrial Warehouse for Lease — Dankuni (Above ₹75k)
@@ -326,6 +361,11 @@ public class H2DataSeeder implements CommandLineRunner {
         WarehouseDetail wd1 = new WarehouseDetail();
         wd1.setAdvertisementId(warehouse1.getId());
         wd1.setArea(8500);
+        wd1.setUpgradeable(true);
+        wd1.setRoofType("PEB Shed");
+        wd1.setCeilingHeight(28);
+        wd1.setLoadingDock(true);
+        wd1.setThreePhasePower(true);
         warehouseDetailRepository.save(wd1);
     }
 

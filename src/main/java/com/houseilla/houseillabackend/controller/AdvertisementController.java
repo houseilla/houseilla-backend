@@ -37,7 +37,6 @@ public class AdvertisementController {
         List<Advertisement> listings = advertisementService.getAdvertisementsByAdvertiserId(advertiserId);
         return ResponseEntity.ok(listings);
     }
-
     @GetMapping
     public ResponseEntity<Page<AdvertisementDetailDTO>> searchAdvertisements(
             @RequestParam(required = false) Integer purpose,
@@ -57,18 +56,48 @@ public class AdvertisementController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer isPremium,
             @RequestParam(required = false) Integer isVerified,
+            @RequestParam(required = false) String advertiserName,
+            @RequestParam(required = false) List<Integer> advertiserTypes,
+            @RequestParam(required = false) Integer minArea,
+            @RequestParam(required = false) Integer maxArea,
+            @RequestParam(required = false) List<String> flatTypes,
+            @RequestParam(required = false) List<String> flatFurnishings,
+            @RequestParam(required = false) List<String> flatFacings,
+            @RequestParam(required = false) Boolean flatCommunity,
+            @RequestParam(required = false) Boolean flatLift,
+            @RequestParam(required = false) List<Integer> houseBedrooms,
+            @RequestParam(required = false) List<String> houseRoadFacings,
+            @RequestParam(required = false) List<String> houseFurnishings,
+            @RequestParam(required = false) List<String> landRoadFacings,
+            @RequestParam(required = false) List<String> landTypes,
+            @RequestParam(required = false) Boolean landBoundaryWall,
+            @RequestParam(required = false) Boolean landCornerPlot,
+            @RequestParam(required = false) List<String> officeFurnishedTypes,
+            @RequestParam(required = false) Boolean officeWashroom,
+            @RequestParam(required = false) Boolean officeParking,
+            @RequestParam(required = false) List<Integer> shopFloors,
+            @RequestParam(required = false) Boolean shopMainRoadFacing,
+            @RequestParam(required = false) Boolean warehouseUpgradeable,
+            @RequestParam(required = false) List<String> warehouseRoofTypes,
+            @RequestParam(required = false) Boolean warehouseLoadingDock,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size
     ) {
         Page<AdvertisementDetailDTO> results = advertisementService.searchActiveAdvertisements(
                 purpose, purposes, types, budget,
                 minBudget, maxBudget, saleMin, saleMax, rentMin, rentMax, leaseMin, leaseMax,
-                pincode, pincodes, q, isPremium, isVerified, page, size
+                pincode, pincodes, q, isPremium, isVerified,
+                advertiserName, advertiserTypes, minArea, maxArea,
+                flatTypes, flatFurnishings, flatFacings, flatCommunity, flatLift,
+                houseBedrooms, houseRoadFacings, houseFurnishings,
+                landRoadFacings, landTypes, landBoundaryWall, landCornerPlot,
+                officeFurnishedTypes, officeWashroom, officeParking,
+                shopFloors, shopMainRoadFacing,
+                warehouseUpgradeable, warehouseRoofTypes, warehouseLoadingDock,
+                page, size
         );
         return ResponseEntity.ok(results);
     }
-
-
     @GetMapping("/{id}")
     public ResponseEntity<AdvertisementDetailDTO> getAdvertisementById(@PathVariable Long id) {
         try {
@@ -140,7 +169,6 @@ public class AdvertisementController {
         HouseDetail savedHouse = advertisementService.saveHouseDetail(houseDetail);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedHouse);
     }
-
     @PostMapping("/office")
     public ResponseEntity<OfficeDetail> saveOfficeDetail(@RequestBody OfficeDetail officeDetail) {
         if (officeDetail.getAdvertisementId() == null || officeDetail.getAdvertisementId() == 0) {
@@ -168,14 +196,12 @@ public class AdvertisementController {
         return ResponseEntity.status(HttpStatus.CREATED).body(savedWarehouse);
     }
 
-    // --- Fetch All Photos & Videos for an Advertisement ---
     @GetMapping("/{id}/images")
     public ResponseEntity<List<AdvertisementImage>> getAdvertisementImages(@PathVariable int id) {
         log.info("Fetching media items for Advertisement ID: {}", id);
         return ResponseEntity.ok(advertisementService.getAdvertisementImages(id));
     }
 
-    // --- Upload Batch of Base64 Photos / Video for an Advertisement ---
     @PostMapping("/{id}/images")
     public ResponseEntity<List<AdvertisementImage>> uploadAdvertisementImages(
             @PathVariable int id,
@@ -188,7 +214,6 @@ public class AdvertisementController {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    // --- Delete Single Photo / Video by File ID ---
     @DeleteMapping("/images/{fileId}")
     public ResponseEntity<Void> deleteAdvertisementImage(@PathVariable int fileId) {
         log.info("Deleting media item with File ID: {}", fileId);
@@ -203,5 +228,4 @@ public class AdvertisementController {
         String newName = body.getOrDefault("name", "Property Media");
         return ResponseEntity.ok(advertisementService.updateAdvertisementImageLabel(fileId, newName));
     }
-
 }

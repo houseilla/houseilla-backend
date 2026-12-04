@@ -25,6 +25,21 @@ public class LandDetail implements Serializable {
     @Column(name = "land_area", nullable = false)
     private Integer landArea;
 
+    @Column(name = "road_facing")
+    private String roadFacing;
+
+    @Column(name = "land_type")
+    private String landType;
+
+    @Column(name = "road_width")
+    private Integer roadWidth;
+
+    @Column(name = "boundary_wall", nullable = false)
+    private boolean boundaryWall;
+
+    @Column(name = "corner_plot", nullable = false)
+    private boolean cornerPlot;
+
     @Column(name = "description", length = 1000)
     private String description;
 }

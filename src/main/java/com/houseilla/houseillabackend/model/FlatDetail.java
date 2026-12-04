@@ -38,6 +38,18 @@ public class FlatDetail implements Serializable {
     @Column(name = "flat_type")
     private String flatType;
 
+    @Column(name = "bathrooms")
+    private Integer bathrooms;
+
+    @Column(name = "balconies")
+    private Integer balconies;
+
+    @Column(name = "furnishing_status")
+    private String furnishingStatus;
+
+    @Column(name = "facing")
+    private String facing;
+
     @Column(name = "lift_available", nullable = false)
     private boolean liftAvailable;
 

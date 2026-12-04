@@ -28,6 +28,12 @@ public class HouseDetail implements Serializable {
     @Column(name = "carpet_area")
     private Integer carpetArea;
 
+    @Column(name = "bedrooms")
+    private Integer bedrooms;
+
+    @Column(name = "bathrooms")
+    private Integer bathrooms;
+
     @Column(name = "floors")
     private Integer floors;
 
@@ -39,4 +45,10 @@ public class HouseDetail implements Serializable {
 
     @Column(name = "road_width")
     private Integer roadWidth;
+
+    @Column(name = "property_age")
+    private Integer propertyAge;
+
+    @Column(name = "furnishing_status")
+    private String furnishingStatus;
 }

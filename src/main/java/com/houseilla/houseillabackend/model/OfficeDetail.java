@@ -30,4 +30,19 @@ public class OfficeDetail implements Serializable {
 
     @Column(name = "furnished_type")
     private String furnishedType;
+
+    @Column(name = "cabins")
+    private Integer cabins;
+
+    @Column(name = "workstations")
+    private Integer workstations;
+
+    @Column(name = "washroom_available", nullable = false)
+    private boolean washroomAvailable;
+
+    @Column(name = "pantry_available", nullable = false)
+    private boolean pantryAvailable;
+
+    @Column(name = "parkings")
+    private Integer parkings;
 }

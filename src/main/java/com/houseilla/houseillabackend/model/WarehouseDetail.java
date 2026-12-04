@@ -24,4 +24,19 @@ public class WarehouseDetail implements Serializable {
 
     @Column(name = "area")
     private Integer area;
+
+    @Column(name = "upgradeable", nullable = false)
+    private boolean upgradeable;
+
+    @Column(name = "roof_type")
+    private String roofType;
+
+    @Column(name = "ceiling_height")
+    private Integer ceilingHeight;
+
+    @Column(name = "loading_dock", nullable = false)
+    private boolean loadingDock;
+
+    @Column(name = "three_phase_power", nullable = false)
+    private boolean threePhasePower;
 }
