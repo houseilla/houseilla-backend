@@ -1,8 +1,6 @@
 package com.houseilla.houseillabackend.controller;
 
 import com.houseilla.houseillabackend.model.Advertiser;
-import com.houseilla.houseillabackend.model.enums.AdvertiserContractual;
-import com.houseilla.houseillabackend.model.enums.AdvertiserType;
 import com.houseilla.houseillabackend.service.AdvertiserServices;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

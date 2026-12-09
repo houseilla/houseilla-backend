@@ -7,7 +7,9 @@ import com.houseilla.houseillabackend.model.Advertiser;
 import com.houseilla.houseillabackend.model.FlatDetail;
 import com.houseilla.houseillabackend.model.HouseDetail;
 import com.houseilla.houseillabackend.model.LandDetail;
+import com.houseilla.houseillabackend.model.LandSearch;
 import com.houseilla.houseillabackend.model.OfficeDetail;
+import com.houseilla.houseillabackend.model.PropertySearchRequest;
 import com.houseilla.houseillabackend.model.ShopDetail;
 import com.houseilla.houseillabackend.model.WarehouseDetail;
 import com.houseilla.houseillabackend.model.enums.AdvertisementPremiumStatus;
@@ -69,93 +71,56 @@ public class AdvertisementService {
         return advertisementRepository.findByAdvertiserId(advertiserId);
     }
 
-    @Transactional(readOnly = true)
-    public Page<AdvertisementDetailDTO> searchActiveAdvertisements(
-            Integer purpose,
-            List<Integer> purposes,
-            List<Integer> types,
-            String budget,
-            BigDecimal minBudget,
-            BigDecimal maxBudget,
-            BigDecimal saleMin,
-            BigDecimal saleMax,
-            BigDecimal rentMin,
-            BigDecimal rentMax,
-            BigDecimal leaseMin,
-            BigDecimal leaseMax,
-            String pincode,
-            List<String> pincodes,
-            String q,
-            Integer isPremium,
-            Integer isVerified,
-            String advertiserName,
-            List<Integer> advertiserTypes,
-            Integer minArea,
-            Integer maxArea,
-            List<String> flatTypes,
-            List<String> flatFurnishings,
-            List<String> flatFacings,
-            Boolean flatCommunity,
-            Boolean flatLift,
-            List<Integer> houseBedrooms,
-            List<String> houseRoadFacings,
-            List<String> houseFurnishings,
-            List<String> landRoadFacings,
-            List<String> landTypes,
-            Boolean landBoundaryWall,
-            Boolean landCornerPlot,
-            List<String> officeFurnishedTypes,
-            Boolean officeWashroom,
-            Boolean officeParking,
-            List<Integer> shopFloors,
-            Boolean shopMainRoadFacing,
-            Boolean warehouseUpgradeable,
-            List<String> warehouseRoofTypes,
-            Boolean warehouseLoadingDock,
-            int page,
-            int size) {
-        String trimmedPin = (pincode != null) ? pincode.trim() : "";
-        String searchLower = (q != null) ? q.trim().toLowerCase() : "";
-        String advertiserSearchLower = (advertiserName != null) ? advertiserName.trim().toLowerCase() : "";
-        List<String> cleanPincodes = (pincodes != null)
-                ? pincodes.stream().map(String::trim).filter(s -> !s.isEmpty()).toList()
+        @Transactional(readOnly = true)
+    public Page<AdvertisementDetailDTO> searchActiveAdvertisements(PropertySearchRequest req) {
+        String searchLower = (req.getQ() != null) ? req.getQ().trim().toLowerCase() : "";
+        String advertiserSearchLower = (req.getAdvertiserName() != null)
+                ? req.getAdvertiserName().trim().toLowerCase()
+                : "";
+        List<String> cleanPincodes = (req.getPincodes() != null)
+                ? req.getPincodes().stream().map(String::trim).filter(s -> !s.isEmpty()).toList()
                 : List.of();
+
+        LandSearch landSearch = req.getLandSearch();
 
         Specification<Advertisement> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            // Only ACTIVE listings appear in public search
             predicates.add(cb.equal(root.get("listingStatus"), AdvertisementStatus.ACTIVE));
 
-            if (isPremium != null && isPremium == AdvertisementPremiumStatus.PREMIUM.ordinal()) {
+            // Scope filters
+            if (req.getIsPremium() != null && req.getIsPremium() == AdvertisementPremiumStatus.PREMIUM.ordinal()) {
                 predicates.add(cb.equal(root.get("isPremium"), AdvertisementPremiumStatus.PREMIUM));
             }
-            if (isVerified != null && isVerified == AdvertisementVerificationStatus.VERIFIED.ordinal()) {
+            if (req.getIsVerified() != null && req.getIsVerified() == AdvertisementVerificationStatus.VERIFIED.ordinal()) {
                 predicates.add(cb.equal(root.get("isVerified"), AdvertisementVerificationStatus.VERIFIED));
             }
 
+            // Advertiser filters
             Predicate advertiserPredicate = buildAdvertiserPredicate(
-                    cb, query, root, advertiserSearchLower, advertiserTypes);
+                    cb, query, root, advertiserSearchLower, req.getAdvertiserTypes());
             if (advertiserPredicate != null) {
                 predicates.add(advertiserPredicate);
             }
 
+            // Transaction Purpose filter (always array `purposes[]`)
             AdvertisementPurpose[] allPurposes = AdvertisementPurpose.values();
-            if (purposes != null && !purposes.isEmpty()) {
-                List<AdvertisementPurpose> matchedPurposes = purposes.stream()
+            if (req.getPurposes() != null && !req.getPurposes().isEmpty()) {
+                List<AdvertisementPurpose> matchedPurposes = req.getPurposes().stream()
                         .filter(p -> p != null && p >= 0 && p < allPurposes.length)
                         .map(p -> allPurposes[p])
                         .toList();
                 if (!matchedPurposes.isEmpty()) {
                     predicates.add(root.get("purpose").in(matchedPurposes));
                 }
-            } else if (purpose != null && purpose >= 0 && purpose < allPurposes.length) {
-                predicates.add(cb.equal(root.get("purpose"), allPurposes[purpose]));
             }
 
+            // Property Type + Polymorphic LandSearch filters
             List<AdvertisementPropertyType> matchedTypes = List.of();
-            if (types != null && !types.isEmpty()) {
+            if (req.getTypes() != null && !req.getTypes().isEmpty()) {
                 AdvertisementPropertyType[] allTypes = AdvertisementPropertyType.values();
-                matchedTypes = types.stream()
+                matchedTypes = req.getTypes().stream()
                         .filter(t -> t != null && t >= 0 && t < allTypes.length)
                         .map(t -> allTypes[t])
                         .distinct()
@@ -163,32 +128,33 @@ public class AdvertisementService {
             }
 
             Predicate typeAndDetailsPredicate = buildPropertyTypeAndDetailPredicate(
-                    cb, query, root, matchedTypes,
-                    flatTypes, flatFurnishings, flatFacings, flatCommunity, flatLift,
-                    houseBedrooms, houseRoadFacings, houseFurnishings,
-                    landRoadFacings, landTypes, landBoundaryWall, landCornerPlot,
-                    officeFurnishedTypes, officeWashroom, officeParking,
-                    shopFloors, shopMainRoadFacing,
-                    warehouseUpgradeable, warehouseRoofTypes, warehouseLoadingDock);
+                    cb, query, root, matchedTypes, landSearch);
             if (typeAndDetailsPredicate != null) {
                 predicates.add(typeAndDetailsPredicate);
             }
 
-            if (minArea != null || maxArea != null) {
-                Predicate areaPredicate = buildAreaRangePredicate(cb, query, root, minArea, maxArea);
+            // Area range filter (in Sq. Ft.)
+            if (req.getMinArea() != null || req.getMaxArea() != null) {
+                Predicate areaPredicate = buildAreaRangePredicate(
+                        cb, query, root, req.getMinArea(), req.getMaxArea());
                 if (areaPredicate != null) {
                     predicates.add(areaPredicate);
                 }
             }
 
+            // Purpose-aware Budget filter
             Predicate budgetPredicate = buildBudgetPredicate(
-                    cb, root, purpose, purposes, budget,
-                    minBudget, maxBudget, saleMin, saleMax, rentMin, rentMax, leaseMin, leaseMax);
+                    cb, root, req.getPurposes(),
+                    req.getMinBudget(), req.getMaxBudget(),
+                    req.getSaleMin(), req.getSaleMax(),
+                    req.getRentMin(), req.getRentMax(),
+                    req.getLeaseMin(), req.getLeaseMax());
             if (budgetPredicate != null) {
                 predicates.add(budgetPredicate);
             }
 
-            Predicate locationPredicate = buildLocationPredicate(cb, root, trimmedPin, cleanPincodes, searchLower);
+            // Location filter (`pincodes[]` OR free-text `q`)
+            Predicate locationPredicate = buildLocationPredicate(cb, root, cleanPincodes, searchLower);
             if (locationPredicate != null) {
                 predicates.add(locationPredicate);
             }
@@ -196,8 +162,8 @@ public class AdvertisementService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.max(size, 1);
+        int safePage = Math.max(req.getPage(), 0);
+        int safeSize = Math.max(req.getSize(), 1);
         Sort sort = Sort.by(
                 Sort.Order.desc("isPremium"),
                 Sort.Order.desc("id"));
@@ -257,213 +223,59 @@ public class AdvertisementService {
                 .toList();
     }
 
-    private Predicate buildPropertyTypeAndDetailPredicate(
+ private Predicate buildPropertyTypeAndDetailPredicate(
             CriteriaBuilder cb,
             CriteriaQuery<?> query,
             Root<Advertisement> root,
             List<AdvertisementPropertyType> matchedTypes,
-            List<String> flatTypes,
-            List<String> flatFurnishings,
-            List<String> flatFacings,
-            Boolean flatCommunity,
-            Boolean flatLift,
-            List<Integer> houseBedrooms,
-            List<String> houseRoadFacings,
-            List<String> houseFurnishings,
-            List<String> landRoadFacings,
-            List<String> landTypes,
-            Boolean landBoundaryWall,
-            Boolean landCornerPlot,
-            List<String> officeFurnishedTypes,
-            Boolean officeWashroom,
-            Boolean officeParking,
-            List<Integer> shopFloors,
-            Boolean shopMainRoadFacing,
-            Boolean warehouseUpgradeable,
-            List<String> warehouseRoofTypes,
-            Boolean warehouseLoadingDock) {
+            LandSearch landSearch) {
 
-        List<String> cFlatTypes = cleanStrings(flatTypes);
-        List<String> cFlatFurnishings = cleanStrings(flatFurnishings);
-        List<String> cFlatFacings = cleanStrings(flatFacings);
+        List<String> cLandFacings = (landSearch != null) ? cleanStrings(landSearch.getRoadFacings()) : List.of();
+        List<String> cLandTypes = (landSearch != null) ? cleanStrings(landSearch.getLandTypes()) : List.of();
+        Integer minLandRoadWidth = (landSearch != null) ? landSearch.getMinRoadWidth() : null;
+        Boolean landBoundaryWall = (landSearch != null) ? landSearch.getBoundaryWall() : null;
+        Boolean landCornerPlot = (landSearch != null) ? landSearch.getCornerPlot() : null;
 
-        List<Integer> cHouseBeds = (houseBedrooms != null)
-                ? houseBedrooms.stream().filter(Objects::nonNull).toList()
-                : List.of();
-        List<String> cHouseFacings = cleanStrings(houseRoadFacings);
-        List<String> cHouseFurnishings = cleanStrings(houseFurnishings);
+        boolean hasLandFilter = !cLandFacings.isEmpty()
+                || !cLandTypes.isEmpty()
+                || minLandRoadWidth != null
+                || Boolean.TRUE.equals(landBoundaryWall)
+                || Boolean.TRUE.equals(landCornerPlot);
 
-        List<String> cLandFacings = cleanStrings(landRoadFacings);
-        List<String> cLandTypes = cleanStrings(landTypes);
-
-        List<String> cOfficeFurnished = cleanStrings(officeFurnishedTypes);
-
-        List<Integer> cShopFloors = (shopFloors != null)
-                ? shopFloors.stream().filter(Objects::nonNull).toList()
-                : List.of();
-
-        List<String> cWarehouseRoofs = cleanStrings(warehouseRoofTypes);
-
-        boolean hasFlatFilter = !cFlatTypes.isEmpty() || !cFlatFurnishings.isEmpty() || !cFlatFacings.isEmpty()
-                || Boolean.TRUE.equals(flatCommunity) || Boolean.TRUE.equals(flatLift);
-        boolean hasHouseFilter = !cHouseBeds.isEmpty() || !cHouseFacings.isEmpty() || !cHouseFurnishings.isEmpty();
-        boolean hasLandFilter = !cLandFacings.isEmpty() || !cLandTypes.isEmpty()
-                || Boolean.TRUE.equals(landBoundaryWall) || Boolean.TRUE.equals(landCornerPlot);
-        boolean hasOfficeFilter = !cOfficeFurnished.isEmpty()
-                || Boolean.TRUE.equals(officeWashroom) || Boolean.TRUE.equals(officeParking);
-        boolean hasShopFilter = !cShopFloors.isEmpty() || Boolean.TRUE.equals(shopMainRoadFacing);
-        boolean hasWarehouseFilter = warehouseUpgradeable != null
-                || !cWarehouseRoofs.isEmpty() || Boolean.TRUE.equals(warehouseLoadingDock);
-
-        if (matchedTypes.isEmpty() && !hasFlatFilter && !hasHouseFilter && !hasLandFilter
-                && !hasOfficeFilter && !hasShopFilter && !hasWarehouseFilter) {
+        if (matchedTypes.isEmpty() && !hasLandFilter) {
             return null;
         }
 
         List<AdvertisementPropertyType> effectiveTypes = matchedTypes.isEmpty()
-                ? List.of(AdvertisementPropertyType.values())
+                ? List.of(AdvertisementPropertyType.PRIVATE_LAND, AdvertisementPropertyType.COMMERCIAL_LAND)
                 : matchedTypes;
 
         List<Predicate> perTypeBranches = new ArrayList<>();
-
-        for (AdvertisementPropertyType pType : effectiveTypes) {
-            Predicate typeMatch = cb.equal(root.get("propertyType"), pType);
-
-            if (pType == AdvertisementPropertyType.FLAT && hasFlatFilter) {
+        for (AdvertisementPropertyType type : effectiveTypes) {
+            Predicate typeMatch = cb.equal(root.get("propertyType"), type);
+            if ((type == AdvertisementPropertyType.PRIVATE_LAND
+                    || type == AdvertisementPropertyType.COMMERCIAL_LAND) && hasLandFilter) {
                 Subquery<Long> sub = query.subquery(Long.class);
-                Root<FlatDetail> dRoot = sub.from(FlatDetail.class);
-                sub.select(dRoot.get("advertisementId"));
+                Root<LandDetail> ld = sub.from(LandDetail.class);
                 List<Predicate> subPreds = new ArrayList<>();
-                if (!cFlatTypes.isEmpty()) {
-                    List<Predicate> bhkOrs = new ArrayList<>();
-                    for (String bhk : cFlatTypes) {
-                        if (bhk.startsWith("4")) {
-                            bhkOrs.add(cb.like(cb.lower(cb.coalesce(dRoot.get("flatType"), "")), "%4%"));
-                            bhkOrs.add(cb.like(cb.lower(cb.coalesce(dRoot.get("flatType"), "")), "%5%"));
-                        } else {
-                            bhkOrs.add(cb.equal(cb.lower(cb.trim(cb.coalesce(dRoot.get("flatType"), ""))), bhk));
-                        }
-                    }
-                    subPreds.add(cb.or(bhkOrs.toArray(new Predicate[0])));
-                }
-                if (!cFlatFurnishings.isEmpty()) {
-                    subPreds.add(
-                            cb.lower(cb.trim(cb.coalesce(dRoot.get("furnishingStatus"), ""))).in(cFlatFurnishings));
-                }
-                if (!cFlatFacings.isEmpty()) {
-                    subPreds.add(cb.lower(cb.trim(cb.coalesce(dRoot.get("facing"), ""))).in(cFlatFacings));
-                }
-                if (Boolean.TRUE.equals(flatCommunity)) {
-                    subPreds.add(cb.isTrue(dRoot.get("isCommunity")));
-                }
-                if (Boolean.TRUE.equals(flatLift)) {
-                    subPreds.add(cb.isTrue(dRoot.get("liftAvailable")));
-                }
-                sub.where(cb.and(subPreds.toArray(new Predicate[0])));
-                perTypeBranches.add(cb.and(typeMatch, root.get("id").in(sub)));
-
-            } else if (pType == AdvertisementPropertyType.HOUSE && hasHouseFilter) {
-                Subquery<Long> sub = query.subquery(Long.class);
-                Root<HouseDetail> dRoot = sub.from(HouseDetail.class);
-                sub.select(dRoot.get("advertisementId"));
-                List<Predicate> subPreds = new ArrayList<>();
-                if (!cHouseBeds.isEmpty()) {
-                    List<Predicate> bedOrs = new ArrayList<>();
-                    for (Integer bed : cHouseBeds) {
-                        if (bed >= 5) {
-                            bedOrs.add(cb.greaterThanOrEqualTo(dRoot.get("bedrooms"), 5));
-                        } else {
-                            bedOrs.add(cb.equal(dRoot.get("bedrooms"), bed));
-                        }
-                    }
-                    subPreds.add(cb.or(bedOrs.toArray(new Predicate[0])));
-                }
-                if (!cHouseFacings.isEmpty()) {
-                    subPreds.add(cb.lower(cb.trim(cb.coalesce(dRoot.get("roadFacing"), ""))).in(cHouseFacings));
-                }
-                if (!cHouseFurnishings.isEmpty()) {
-                    subPreds.add(
-                            cb.lower(cb.trim(cb.coalesce(dRoot.get("furnishingStatus"), ""))).in(cHouseFurnishings));
-                }
-                sub.where(cb.and(subPreds.toArray(new Predicate[0])));
-                perTypeBranches.add(cb.and(typeMatch, root.get("id").in(sub)));
-
-            } else if ((pType == AdvertisementPropertyType.PRIVATE_LAND
-                    || pType == AdvertisementPropertyType.COMMERCIAL_LAND) && hasLandFilter) {
-                Subquery<Long> sub = query.subquery(Long.class);
-                Root<LandDetail> dRoot = sub.from(LandDetail.class);
-                sub.select(dRoot.get("advertisementId"));
-                List<Predicate> subPreds = new ArrayList<>();
+                subPreds.add(cb.equal(ld.get("advertisementId"), root.get("id")));
                 if (!cLandFacings.isEmpty()) {
-                    subPreds.add(cb.lower(cb.trim(cb.coalesce(dRoot.get("roadFacing"), ""))).in(cLandFacings));
+                    subPreds.add(cb.lower(cb.trim(ld.get("roadFacing"))).in(cLandFacings));
                 }
                 if (!cLandTypes.isEmpty()) {
-                    subPreds.add(cb.lower(cb.trim(cb.coalesce(dRoot.get("landType"), ""))).in(cLandTypes));
+                    subPreds.add(cb.lower(cb.trim(ld.get("landType"))).in(cLandTypes));
+                }
+                if (minLandRoadWidth != null) {
+                    subPreds.add(cb.greaterThanOrEqualTo(ld.get("roadWidth"), minLandRoadWidth));
                 }
                 if (Boolean.TRUE.equals(landBoundaryWall)) {
-                    subPreds.add(cb.isTrue(dRoot.get("boundaryWall")));
+                    subPreds.add(cb.isTrue(ld.get("boundaryWall")));
                 }
                 if (Boolean.TRUE.equals(landCornerPlot)) {
-                    subPreds.add(cb.isTrue(dRoot.get("cornerPlot")));
+                    subPreds.add(cb.isTrue(ld.get("cornerPlot")));
                 }
-                sub.where(cb.and(subPreds.toArray(new Predicate[0])));
-                perTypeBranches.add(cb.and(typeMatch, root.get("id").in(sub)));
-
-            } else if (pType == AdvertisementPropertyType.OFFICE && hasOfficeFilter) {
-                Subquery<Long> sub = query.subquery(Long.class);
-                Root<OfficeDetail> dRoot = sub.from(OfficeDetail.class);
-                sub.select(dRoot.get("advertisementId"));
-                List<Predicate> subPreds = new ArrayList<>();
-                if (!cOfficeFurnished.isEmpty()) {
-                    subPreds.add(cb.lower(cb.trim(cb.coalesce(dRoot.get("furnishedType"), ""))).in(cOfficeFurnished));
-                }
-                if (Boolean.TRUE.equals(officeWashroom)) {
-                    subPreds.add(cb.isTrue(dRoot.get("washroomAvailable")));
-                }
-                if (Boolean.TRUE.equals(officeParking)) {
-                    subPreds.add(cb.greaterThan(cb.coalesce(dRoot.get("parkings"), 0), 0));
-                }
-                sub.where(cb.and(subPreds.toArray(new Predicate[0])));
-                perTypeBranches.add(cb.and(typeMatch, root.get("id").in(sub)));
-
-            } else if (pType == AdvertisementPropertyType.SHOP && hasShopFilter) {
-                Subquery<Long> sub = query.subquery(Long.class);
-                Root<ShopDetail> dRoot = sub.from(ShopDetail.class);
-                sub.select(dRoot.get("advertisementId"));
-                List<Predicate> subPreds = new ArrayList<>();
-                if (!cShopFloors.isEmpty()) {
-                    List<Predicate> floorOrs = new ArrayList<>();
-                    for (Integer fl : cShopFloors) {
-                        if (fl >= 3) {
-                            floorOrs.add(cb.greaterThanOrEqualTo(dRoot.get("floorNo"), 3));
-                        } else {
-                            floorOrs.add(cb.equal(dRoot.get("floorNo"), fl));
-                        }
-                    }
-                    subPreds.add(cb.or(floorOrs.toArray(new Predicate[0])));
-                }
-                if (Boolean.TRUE.equals(shopMainRoadFacing)) {
-                    subPreds.add(cb.isTrue(dRoot.get("mainRoadFacing")));
-                }
-                sub.where(cb.and(subPreds.toArray(new Predicate[0])));
-                perTypeBranches.add(cb.and(typeMatch, root.get("id").in(sub)));
-            } else if (pType == AdvertisementPropertyType.WAREHOUSE && hasWarehouseFilter) {
-                Subquery<Long> sub = query.subquery(Long.class);
-                Root<WarehouseDetail> dRoot = sub.from(WarehouseDetail.class);
-                sub.select(dRoot.get("advertisementId"));
-                List<Predicate> subPreds = new ArrayList<>();
-                if (warehouseUpgradeable != null) {
-                    subPreds.add(cb.equal(dRoot.get("upgradeable"), warehouseUpgradeable));
-                }
-                if (!cWarehouseRoofs.isEmpty()) {
-                    subPreds.add(cb.lower(cb.trim(cb.coalesce(dRoot.get("roofType"), ""))).in(cWarehouseRoofs));
-                }
-                if (Boolean.TRUE.equals(warehouseLoadingDock)) {
-                    subPreds.add(cb.isTrue(dRoot.get("loadingDock")));
-                }
-                sub.where(cb.and(subPreds.toArray(new Predicate[0])));
-                perTypeBranches.add(cb.and(typeMatch, root.get("id").in(sub)));
-
+                sub.select(ld.get("advertisementId")).where(cb.and(subPreds.toArray(new Predicate[0])));
+                perTypeBranches.add(cb.and(typeMatch, cb.exists(sub)));
             } else {
                 perTypeBranches.add(typeMatch);
             }
@@ -653,8 +465,7 @@ public class AdvertisementService {
     private Predicate buildBudgetPredicate(
             CriteriaBuilder cb,
             Root<Advertisement> root,
-            Integer purpose,
-            List<Integer> purposes, String budget,
+            List<Integer> purposes,
             BigDecimal minBudget,
             BigDecimal maxBudget,
             BigDecimal saleMin,
@@ -672,7 +483,7 @@ public class AdvertisementService {
         if (hasMultiRanges) {
             List<Integer> activePurposes = (purposes != null && !purposes.isEmpty())
                     ? purposes
-                    : (purpose != null ? List.of(purpose) : List.of(0, 1, 2));
+                    : List.of(0, 1, 2);
             List<Predicate> perPurposeOrs = new ArrayList<>();
 
             for (Integer p : activePurposes) {
@@ -697,45 +508,14 @@ public class AdvertisementService {
             }
             return perPurposeOrs.isEmpty() ? null : cb.or(perPurposeOrs.toArray(new Predicate[0]));
         }
-        if (budget == null || budget.isBlank()) {
-            return null;
-        }
-        String tier = budget.trim();
-        Predicate saleRange = switch (tier) {
-            case "1" -> cb.lessThan(root.get("price"), new BigDecimal("5000000"));
-            case "2" -> cb.between(root.get("price"), new BigDecimal("5000000"), new BigDecimal("10000000"));
-            case "3" -> cb.and(cb.greaterThan(root.get("price"), new BigDecimal("10000000")),
-                    cb.lessThanOrEqualTo(root.get("price"), new BigDecimal("30000000")));
-            case "4" -> cb.greaterThan(root.get("price"), new BigDecimal("30000000"));
-            default -> null;
-        };
-        Predicate rentRange = switch (tier) {
-            case "1" -> cb.lessThan(root.get("price"), new BigDecimal("15000"));
-            case "2" -> cb.between(root.get("price"), new BigDecimal("15000"), new BigDecimal("35000"));
-            case "3" -> cb.and(cb.greaterThan(root.get("price"), new BigDecimal("35000")),
-                    cb.lessThanOrEqualTo(root.get("price"), new BigDecimal("75000")));
-            case "4" -> cb.greaterThan(root.get("price"), new BigDecimal("75000"));
-            default -> null;
-        };
-        if (saleRange == null || rentRange == null)
-            return null;
-        if (purpose != null) {
-            return (purpose == AdvertisementPurpose.SALE.ordinal()) ? saleRange : rentRange;
-        }
-        return cb.or(
-                cb.and(cb.equal(root.get("purpose"), AdvertisementPurpose.SALE), saleRange),
-                cb.and(cb.notEqual(root.get("purpose"), AdvertisementPurpose.SALE), rentRange));
+        return null;
     }
 
     private Predicate buildLocationPredicate(
             CriteriaBuilder cb,
             Root<Advertisement> root,
-            String exactPin,
             List<String> pincodes,
             String q) {
-        if (!exactPin.isEmpty()) {
-            return cb.equal(cb.trim(root.get("pincode")), exactPin);
-        }
         List<Predicate> locationOrs = new ArrayList<>();
 
         if (!pincodes.isEmpty()) {

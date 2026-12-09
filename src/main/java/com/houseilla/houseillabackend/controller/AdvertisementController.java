@@ -7,6 +7,7 @@ import com.houseilla.houseillabackend.model.FlatDetail;
 import com.houseilla.houseillabackend.model.HouseDetail;
 import com.houseilla.houseillabackend.model.LandDetail;
 import com.houseilla.houseillabackend.model.OfficeDetail;
+import com.houseilla.houseillabackend.model.PropertySearchRequest;
 import com.houseilla.houseillabackend.model.ShopDetail;
 import com.houseilla.houseillabackend.model.WarehouseDetail;
 import com.houseilla.houseillabackend.service.AdvertisementService;
@@ -18,7 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,67 +37,17 @@ public class AdvertisementController {
         List<Advertisement> listings = advertisementService.getAdvertisementsByAdvertiserId(advertiserId);
         return ResponseEntity.ok(listings);
     }
-    @GetMapping
+
+    @PostMapping("/search")
     public ResponseEntity<Page<AdvertisementDetailDTO>> searchAdvertisements(
-            @RequestParam(required = false) Integer purpose,
-            @RequestParam(required = false) List<Integer> purposes,
-            @RequestParam(required = false) List<Integer> types,
-            @RequestParam(required = false) String budget,
-            @RequestParam(required = false) BigDecimal minBudget,
-            @RequestParam(required = false) BigDecimal maxBudget,
-            @RequestParam(required = false) BigDecimal saleMin,
-            @RequestParam(required = false) BigDecimal saleMax,
-            @RequestParam(required = false) BigDecimal rentMin,
-            @RequestParam(required = false) BigDecimal rentMax,
-            @RequestParam(required = false) BigDecimal leaseMin,
-            @RequestParam(required = false) BigDecimal leaseMax,
-            @RequestParam(required = false) String pincode,
-            @RequestParam(required = false) List<String> pincodes,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) Integer isPremium,
-            @RequestParam(required = false) Integer isVerified,
-            @RequestParam(required = false) String advertiserName,
-            @RequestParam(required = false) List<Integer> advertiserTypes,
-            @RequestParam(required = false) Integer minArea,
-            @RequestParam(required = false) Integer maxArea,
-            @RequestParam(required = false) List<String> flatTypes,
-            @RequestParam(required = false) List<String> flatFurnishings,
-            @RequestParam(required = false) List<String> flatFacings,
-            @RequestParam(required = false) Boolean flatCommunity,
-            @RequestParam(required = false) Boolean flatLift,
-            @RequestParam(required = false) List<Integer> houseBedrooms,
-            @RequestParam(required = false) List<String> houseRoadFacings,
-            @RequestParam(required = false) List<String> houseFurnishings,
-            @RequestParam(required = false) List<String> landRoadFacings,
-            @RequestParam(required = false) List<String> landTypes,
-            @RequestParam(required = false) Boolean landBoundaryWall,
-            @RequestParam(required = false) Boolean landCornerPlot,
-            @RequestParam(required = false) List<String> officeFurnishedTypes,
-            @RequestParam(required = false) Boolean officeWashroom,
-            @RequestParam(required = false) Boolean officeParking,
-            @RequestParam(required = false) List<Integer> shopFloors,
-            @RequestParam(required = false) Boolean shopMainRoadFacing,
-            @RequestParam(required = false) Boolean warehouseUpgradeable,
-            @RequestParam(required = false) List<String> warehouseRoofTypes,
-            @RequestParam(required = false) Boolean warehouseLoadingDock,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size
-    ) {
-        Page<AdvertisementDetailDTO> results = advertisementService.searchActiveAdvertisements(
-                purpose, purposes, types, budget,
-                minBudget, maxBudget, saleMin, saleMax, rentMin, rentMax, leaseMin, leaseMax,
-                pincode, pincodes, q, isPremium, isVerified,
-                advertiserName, advertiserTypes, minArea, maxArea,
-                flatTypes, flatFurnishings, flatFacings, flatCommunity, flatLift,
-                houseBedrooms, houseRoadFacings, houseFurnishings,
-                landRoadFacings, landTypes, landBoundaryWall, landCornerPlot,
-                officeFurnishedTypes, officeWashroom, officeParking,
-                shopFloors, shopMainRoadFacing,
-                warehouseUpgradeable, warehouseRoofTypes, warehouseLoadingDock,
-                page, size
-        );
+            @RequestBody(required = false) PropertySearchRequest searchRequest) {
+        PropertySearchRequest safeRequest = (searchRequest != null)
+                ? searchRequest
+                : new PropertySearchRequest();
+        Page<AdvertisementDetailDTO> results = advertisementService.searchActiveAdvertisements(safeRequest);
         return ResponseEntity.ok(results);
     }
+
     @GetMapping("/{id}")
     public ResponseEntity<AdvertisementDetailDTO> getAdvertisementById(@PathVariable Long id) {
         try {
@@ -169,6 +119,7 @@ public class AdvertisementController {
         HouseDetail savedHouse = advertisementService.saveHouseDetail(houseDetail);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedHouse);
     }
+
     @PostMapping("/office")
     public ResponseEntity<OfficeDetail> saveOfficeDetail(@RequestBody OfficeDetail officeDetail) {
         if (officeDetail.getAdvertisementId() == null || officeDetail.getAdvertisementId() == 0) {

@@ -49,14 +49,14 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .authorizeHttpRequests(auth -> auth
                         // Allow public authentication routes (Send OTP, Verify OTP)
                         .requestMatchers("/api/v1/auth/**").permitAll()
-                        // Allow public buyers to browse & search active listings without logging in
+                       // Allow public buyers to browse & search active listings without logging in
                         .requestMatchers(HttpMethod.GET, "/api/v1/advertisements", "/api/v1/advertisements/*")
                         .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/advertisements/search").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/advertisements/*/images").permitAll()
                         // Lock down advertiser dashboards and listing create/update/delete operations
                         .requestMatchers("/api/v1/advertisers/**").authenticated()
                         .requestMatchers("/api/v1/advertisements/**").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/enquiries").permitAll()
                         // All other fallback paths remain open during your current build phase
                         .anyRequest().permitAll())
 

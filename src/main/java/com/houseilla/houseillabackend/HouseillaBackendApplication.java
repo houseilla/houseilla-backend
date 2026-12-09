@@ -14,5 +14,5 @@ public class HouseillaBackendApplication {
 
 		SpringApplication.run(HouseillaBackendApplication.class, args);
 	}
-
 }
+    
