@@ -27,6 +27,8 @@ import com.houseilla.houseillabackend.repository.LandDetailRepository;
 import com.houseilla.houseillabackend.repository.OfficeDetailRepository;
 import com.houseilla.houseillabackend.repository.ShopDetailRepository;
 import com.houseilla.houseillabackend.repository.WarehouseDetailRepository;
+import com.houseilla.houseillabackend.repository.WishlistRepository;
+
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
@@ -65,6 +67,7 @@ public class AdvertisementService {
     private final WarehouseDetailRepository warehouseDetailRepository;
     private final AdvertisementImageRepository advertisementImageRepository;
     private final AdvertiserRepository advertiserRepository;
+    private final WishlistRepository wishlistRepository;
 
     public List<Advertisement> getAdvertisementsByAdvertiserId(Long advertiserId) {
         log.info("Fetching all advertisements for advertiser ID: {}", advertiserId);
@@ -376,7 +379,7 @@ public class AdvertisementService {
         return attachPropertyDetails(List.of(ad)).get(0);
     }
 
-    private List<AdvertisementDetailDTO> attachPropertyDetails(List<Advertisement> ads) {
+    public List<AdvertisementDetailDTO> attachPropertyDetails(List<Advertisement> ads) {
         if (ads == null || ads.isEmpty()) {
             return List.of();
         }
@@ -629,6 +632,8 @@ public class AdvertisementService {
 
         advertisementRepository.delete(existing);
         log.info("Successfully deleted advertisement ID: {}", id);
+
+        wishlistRepository.deleteByAdvertisementId(id);
     }
 
     @Transactional

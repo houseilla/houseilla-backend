@@ -57,6 +57,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         // Lock down advertiser dashboards and listing create/update/delete operations
                         .requestMatchers("/api/v1/advertisers/**").authenticated()
                         .requestMatchers("/api/v1/advertisements/**").authenticated()
+                        .requestMatchers("/api/v1/wishlist/**").authenticated()
                         // All other fallback paths remain open during your current build phase
                         .anyRequest().permitAll())
 
