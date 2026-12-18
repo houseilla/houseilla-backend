@@ -71,7 +71,7 @@ public class AdvertisementService {
         return advertisementRepository.findByAdvertiserId(advertiserId);
     }
 
-        @Transactional(readOnly = true)
+    @Transactional(readOnly = true)
     public Page<AdvertisementDetailDTO> searchActiveAdvertisements(PropertySearchRequest req) {
         String searchLower = (req.getQ() != null) ? req.getQ().trim().toLowerCase() : "";
         String advertiserSearchLower = (req.getAdvertiserName() != null)
@@ -93,7 +93,8 @@ public class AdvertisementService {
             if (req.getIsPremium() != null && req.getIsPremium() == AdvertisementPremiumStatus.PREMIUM.ordinal()) {
                 predicates.add(cb.equal(root.get("isPremium"), AdvertisementPremiumStatus.PREMIUM));
             }
-            if (req.getIsVerified() != null && req.getIsVerified() == AdvertisementVerificationStatus.VERIFIED.ordinal()) {
+            if (req.getIsVerified() != null
+                    && req.getIsVerified() == AdvertisementVerificationStatus.VERIFIED.ordinal()) {
                 predicates.add(cb.equal(root.get("isVerified"), AdvertisementVerificationStatus.VERIFIED));
             }
 
@@ -223,7 +224,7 @@ public class AdvertisementService {
                 .toList();
     }
 
- private Predicate buildPropertyTypeAndDetailPredicate(
+    private Predicate buildPropertyTypeAndDetailPredicate(
             CriteriaBuilder cb,
             CriteriaQuery<?> query,
             Root<Advertisement> root,
@@ -426,9 +427,9 @@ public class AdvertisementService {
         Map<Long, WarehouseDetail> warehouseMap = warehouseIds.isEmpty() ? Map.of()
                 : warehouseDetailRepository.findByAdvertisementIdIn(warehouseIds).stream()
                         .collect(Collectors.toMap(WarehouseDetail::getAdvertisementId, d -> d, (a, b) -> a));
-        Map<Long, String> advertiserNameMap = advertiserIds.isEmpty() ? Map.of()
+        Map<Long, Advertiser> advertiserMap = advertiserIds.isEmpty() ? Map.of()
                 : advertiserRepository.findAllById(advertiserIds).stream()
-                        .collect(Collectors.toMap(Advertiser::getId, Advertiser::getName, (a, b) -> a));
+                        .collect(Collectors.toMap(Advertiser::getId, a -> a, (a, b) -> a));
         Map<Integer, AdvertisementImage> coverImageMap = intAdIds.isEmpty() ? Map.of()
                 : advertisementImageRepository.findByAdvertisementIdInOrderByFileIdAsc(intAdIds).stream()
                         .filter(img -> img.getType() == null || !img.getType().startsWith("video/"))
@@ -439,6 +440,7 @@ public class AdvertisementService {
 
         return ads.stream().map(ad -> {
             Long adId = ad.getId();
+            Advertiser adv = (ad.getAdvertiserId() != null) ? advertiserMap.get(ad.getAdvertiserId()) : null;
             return AdvertisementDetailDTO.builder()
                     .advertisement(ad)
                     .landDetail(landMap.get(adId))
@@ -448,9 +450,11 @@ public class AdvertisementService {
                     .shopDetail(shopMap.get(adId))
                     .warehouseDetail(warehouseMap.get(adId))
                     .coverImage(coverImageMap.get(adId.intValue()))
-                    .advertiserName(ad.getAdvertiserId() != null ? advertiserNameMap.get(ad.getAdvertiserId()) : null)
+                    .advertiserName(adv != null ? adv.getName() : null)
+                    .advertiserType(adv != null ? adv.getAdvertiserType() : null)
                     .build();
         }).toList();
+
     }
 
     private Predicate buildPriceBounds(CriteriaBuilder cb, Root<Advertisement> root, BigDecimal min, BigDecimal max) {
