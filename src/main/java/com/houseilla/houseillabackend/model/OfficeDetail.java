@@ -45,4 +45,11 @@ public class OfficeDetail implements Serializable {
 
     @Column(name = "parkings")
     private Integer parkings;
+
+    @Column(name = "central_ac", nullable = false)
+    private boolean centralAc;
+
+    @Column(name = "power_backup", nullable = false)
+    private boolean powerBackup;
+
 }

@@ -39,4 +39,11 @@ public class WarehouseDetail implements Serializable {
 
     @Column(name = "three_phase_power", nullable = false)
     private boolean threePhasePower;
+
+    @Column(name = "approach_road_width")
+    private Integer approachRoadWidth;
+
+    @Column(name = "fire_safety_noc", nullable = false)
+    private boolean fireSafetyNoc;
+
 }

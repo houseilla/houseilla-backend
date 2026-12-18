@@ -31,6 +31,9 @@ public class LandDetail implements Serializable {
     @Column(name = "land_type")
     private String landType;
 
+    @Column(name = "ownership_type")
+    private String ownershipType;
+
     @Column(name = "road_width")
     private Integer roadWidth;
 

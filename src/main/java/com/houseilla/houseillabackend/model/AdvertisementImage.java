@@ -1,6 +1,6 @@
 package com.houseilla.houseillabackend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.io.Serializable;
@@ -27,7 +27,7 @@ public class AdvertisementImage implements Serializable {
     @Column(name = "type")
     private String type;
 
-    @JsonIgnore
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Lob
     @Column(name = "file")
     private byte[] file;
@@ -38,6 +38,6 @@ public class AdvertisementImage implements Serializable {
             return null;
         }
         String base64Data = Base64.getEncoder().encodeToString(this.file);
-        return "data:" + this.type + ";base64," + base64Data;
+        return "data:" + (this.type != null ? this.type : "image/jpeg") + ";base64," + base64Data;
     }
 }

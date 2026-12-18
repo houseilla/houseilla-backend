@@ -34,8 +34,14 @@ public class HouseDetail implements Serializable {
     @Column(name = "bathrooms")
     private Integer bathrooms;
 
-    @Column(name = "floors")
-    private Integer floors;
+    @Column(name = "balconies")
+    private Integer balconies;
+
+    @Column(name = "boundary_wall")
+    private Boolean boundaryWall;
+
+    @Column(name = "house_structure")
+    private String houseStructure;
 
     @Column(name = "no_of_parking")
     private Integer noOfParking;

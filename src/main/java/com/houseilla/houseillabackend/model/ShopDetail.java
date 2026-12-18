@@ -36,4 +36,11 @@ public class ShopDetail implements Serializable {
 
     @Column(name = "washroom_available", nullable = false)
     private boolean washroomAvailable;
+
+    @Column(name = "power_backup", nullable = false)
+    private boolean powerBackup;
+
+    @Column(name = "suitable_for")
+    private String suitableFor;
+
 }
